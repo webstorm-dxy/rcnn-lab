@@ -1,0 +1,31 @@
+# Python
+__pycache__/
+*.py[cod]
+build/
+dist/
+wheels/
+*.egg-info
+
+# Virtual environment
+.venv/
+
+# uv
+uv.lock
+
+# SwanLab
+swanlog/
+
+# Model checkpoints
+*.pt
+*.pth
+
+# Data
+data/
+
+# IDE
+.vscode/
+.idea/
+
+# OS
+.DS_Store
+Thumbs.db
