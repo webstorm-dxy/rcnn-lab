@@ -105,7 +105,7 @@ class RCNN(nn.Module):
     def _iteration_weights(self, n_eff: torch.Tensor, device) -> torch.Tensor:
         t = torch.linspace(0, self.n_max - 1, self.n_max, dtype=torch.float, device=device)
         w = F.sigmoid((n_eff - t) / 0.5)
-        return w / w.sum()
+        return w / (w.sum() + 1e-8)
 
     def forward(self, x: torch.Tensor) -> tuple[torch.Tensor, torch.Tensor]:
         B = x.shape[0]
@@ -120,7 +120,7 @@ class RCNN(nn.Module):
             features = self.backbone(x)
 
             if prev_logits is not None:
-                gb = self.logits_projector(prev_logits)
+                gb = self.logits_projector(prev_logits.clamp(-50, 50))
                 gamma, beta = gb.chunk(2, dim=1)
                 features = gamma.unsqueeze(-1).unsqueeze(-1) * features + beta.unsqueeze(-1).unsqueeze(-1)
 

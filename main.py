@@ -38,7 +38,7 @@ def get_dataloaders(batch_size: int = 256):
     return train_dl, test_dl
 
 
-def train_epoch(model, loader, optimizer, scaler, device):
+def train_epoch(model, loader, optimizer, device):
     model.train()
     total_loss = 0.0
     correct = 0
@@ -48,15 +48,10 @@ def train_epoch(model, loader, optimizer, scaler, device):
         x, y = x.to(device, non_blocking=True), y.to(device, non_blocking=True)
 
         optimizer.zero_grad()
-
-        with torch.amp.autocast("cuda"):
-            logits, n_eff = model(x)
-            ce_loss = F.cross_entropy(logits, y)
-            loss = ce_loss * n_eff + 0.01 * n_eff
-
-        scaler.scale(loss).backward()
-        scaler.step(optimizer)
-        scaler.update()
+        logits, n_eff = model(x)
+        loss = F.cross_entropy(logits, y) * n_eff + 0.01 * n_eff
+        loss.backward()
+        optimizer.step()
 
         total_loss += loss.item() * x.size(0)
         pred = logits.argmax(dim=1)
@@ -76,10 +71,8 @@ def evaluate(model, loader, device):
     for x, y in loader:
         x, y = x.to(device, non_blocking=True), y.to(device, non_blocking=True)
 
-        with torch.amp.autocast("cuda"):
-            logits, n_eff = model(x)
-            ce_loss = F.cross_entropy(logits, y)
-            loss = ce_loss * n_eff + 0.01 * n_eff
+        logits, n_eff = model(x)
+        loss = F.cross_entropy(logits, y) * n_eff + 0.01 * n_eff
 
         total_loss += loss.item() * x.size(0)
         pred = logits.argmax(dim=1)
@@ -116,7 +109,6 @@ def main():
 
     optimizer = torch.optim.AdamW(model.parameters(), lr=1e-3, weight_decay=1e-4)
     scheduler = torch.optim.lr_scheduler.CosineAnnealingLR(optimizer, T_max=20)
-    scaler = torch.amp.GradScaler("cuda") if device == "cuda" else None
 
     swanlab.init(
         project="rcnn-mnist",
@@ -132,7 +124,6 @@ def main():
             "weight_decay": 1e-4,
             "scheduler": "CosineAnnealingLR",
             "lambda_cost": 0.01,
-            "amp": True,
             "compile": compile_backend,
             "num_workers": 4,
         },
@@ -142,7 +133,7 @@ def main():
     epochs = 100
 
     for epoch in range(epochs):
-        train_loss, train_acc = train_epoch(model, train_dl, optimizer, scaler, device)
+        train_loss, train_acc = train_epoch(model, train_dl, optimizer, device)
         test_loss, test_acc = evaluate(model, test_dl, device)
         scheduler.step()
 
